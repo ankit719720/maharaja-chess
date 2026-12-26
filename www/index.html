@@ -543,7 +543,7 @@ $("theme").onchange=()=>{if(busy){clearTimeout(timer);if(engine){stale++;engine.
 let checkSq=null, left=10;
 try{const v=localStorage.getItem("hints");if(v!==null)left=+v}catch(e){}
 setInterval(()=>{if(!checkSq||anim)return;tiles[checkSq].material.emissiveIntensity=.55+.45*Math.sin(Date.now()/160);render()},60);
-function count(){$("left").textContent=left>0?left:"Ad";try{localStorage.setItem("hints",left)}catch(e){}}
+function count(){$("left").textContent=left;try{localStorage.setItem("hints",left)}catch(e){}}
 const giveHint=$("hint").onclick;
 // Placeholder rewarded ad. Replace with a real ad network in the app.
 function watchAd(done){
@@ -559,7 +559,7 @@ function watchAd(done){
 $("hint").onclick=()=>{
   if(!engine||G.turn()!==me||G.game_over()||anim)return giveHint();
   if($("tip").textContent)return;
-  if(left>0){left--;count();giveHint()}else watchAd(giveHint);
+  if(left>0){left--;count();giveHint()}else $("tip").textContent="No hints left. Start a new game.";
 };
 count();
 setBoard();
