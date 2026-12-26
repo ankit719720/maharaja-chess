@@ -1,0 +1,1528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Maharaja Chess 3D</title>
+<style>
+  :root {
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light;
+    --bg: #e8ece9;
+    --ink: #17261f;
+    --panel: #ffffff;
+    --border: rgba(201, 151, 58, 0.35);
+    --accent: #e8a317;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #13201a;
+      --ink: #e6ede8;
+      --panel: #1d2e25;
+      --border: rgba(201, 151, 58, 0.28);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #13201a;
+    --ink: #e6ede8;
+    --panel: #1d2e25;
+    --border: rgba(201, 151, 58, 0.28);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: linear-gradient(160deg, var(--bg), rgba(201, 133, 58, 0.2)) fixed, var(--bg);
+    color: var(--ink);
+    font: 16px/1.45 "Inter", "Source Sans 3", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+  main {
+    display: block;
+    max-width: min(96vw, 1240px);
+    width: 100%;
+    margin: 0 auto;
+    padding: 10px 14px 24px;
+  }
+  header h1 {
+    font: 700 1.75rem Georgia, serif;
+    text-align: center;
+    margin: 6px 0 10px;
+    letter-spacing: 0.01em;
+  }
+  .card {
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin: 10px 0;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    border: 1px solid var(--border);
+  }
+  #status {
+    font-weight: 700;
+    font-size: 1.1rem;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .chance-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+  progress {
+    width: 100%;
+    height: 10px;
+    accent-color: var(--accent);
+    border-radius: 6px;
+  }
+  .clocks {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    font: 700 1.05rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .clock {
+    flex: 1;
+    text-align: center;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.06);
+    border: 1px solid var(--border);
+    transition: background 0.2s, color 0.2s;
+  }
+  .clock.active {
+    background: #f2c45a;
+    color: #2b1208;
+    border-color: #8a5a12;
+  }
+  .clock.low {
+    background: #b82828;
+    color: #ffffff;
+    border-color: #6b1111;
+  }
+  #board {
+    width: 100%;
+    height: clamp(280px, 64vh, 700px);
+    border-radius: 14px;
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+    background: radial-gradient(circle at 50% 40%, rgba(255, 232, 180, 0.14), rgba(0, 0, 0, 0.12));
+    border: 1px solid var(--border);
+  }
+  @media (max-width: 640px) {
+    #board {
+      height: min(74vw, 52vh);
+    }
+  }
+  #board:active { cursor: grabbing; }
+  #board canvas { display: block; width: 100%; height: 100%; }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  button {
+    font: 600 0.95rem inherit;
+    padding: 10px 6px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--panel);
+    color: var(--ink);
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+    transition: transform 0.08s, box-shadow 0.08s, opacity 0.2s;
+  }
+  button:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  nav button {
+    background: linear-gradient(#f7cf6b, #d99a2b);
+    color: #3a1c08;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #8a5a12;
+  }
+  nav i {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 2px;
+    font-style: normal;
+  }
+  #left {
+    background: #7a2e22;
+    color: #ffffff;
+    border-radius: 9px;
+    padding: 1px 6px;
+    font-size: 0.78rem;
+    margin-left: 2px;
+  }
+  #tip {
+    text-align: center;
+    min-height: 1.5em;
+    margin-top: 6px;
+    font-weight: 600;
+    color: #b86e00;
+  }
+  @media (prefers-color-scheme: dark) {
+    #tip { color: #f5c869; }
+  }
+  #settings label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  #settings label.check-label {
+    justify-content: flex-start;
+    cursor: pointer;
+  }
+  select {
+    font: 600 0.95rem inherit;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink);
+    cursor: pointer;
+    min-width: 155px;
+  }
+  .side-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .side-btns button {
+    flex: 1;
+    background: linear-gradient(#f7cf6b, #d99a2b);
+    color: #3a1c08;
+    box-shadow: 0 3px 0 #8a5a12;
+  }
+  #note {
+    font-size: 0.86rem;
+    opacity: 0.85;
+    margin: 10px 0 0;
+  }
+  #taken {
+    white-space: pre-line;
+    margin: 0 0 8px;
+    font-size: 0.94rem;
+  }
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    user-select: none;
+  }
+  #moves {
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 8px;
+    max-height: 200px;
+    overflow: auto;
+    word-spacing: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9rem;
+  }
+  [hidden] { display: none !important; }
+  .cover {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: #fff3d6;
+    background: radial-gradient(rgba(122, 46, 34, 0.95), rgba(28, 11, 8, 0.98));
+    overflow: hidden;
+    transition: opacity 0.5s ease;
+    padding: 20px;
+  }
+  .cover > div:last-child {
+    position: relative;
+    animation: rise 0.9s ease-out both;
+  }
+  .cover h2 {
+    font: 700 2.2rem Georgia, serif;
+    margin: 8px 0;
+  }
+  .cover p { margin: 0 0 18px; opacity: 0.92; }
+  .cover button {
+    background: #f2c45a;
+    color: #2b1208;
+    font-size: 1.1rem;
+    padding: 12px 26px;
+    margin: 4px;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #8a5a12;
+  }
+  .crown {
+    font-size: 5.5rem;
+    line-height: 1;
+    color: #f2c45a;
+    animation: spin 1.2s ease-out both;
+  }
+  #end.lose {
+    background: radial-gradient(rgba(58, 63, 74, 0.95), rgba(7, 8, 12, 0.98));
+  }
+  #end.lose .crown {
+    animation: fall 1.4s cubic-bezier(0.5, 0, 0.8, 1) both;
+  }
+  #rain span {
+    position: absolute;
+    top: -8%;
+    animation: drop linear infinite;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(50px); } }
+  @keyframes spin { from { opacity: 0; transform: rotateY(720deg) scale(0.2); } }
+  @keyframes fall {
+    0% { transform: translateY(-180px); }
+    60% { transform: translateY(0); }
+    75% { transform: rotate(-18deg) translateY(-22px); }
+    100% { transform: rotate(35deg); }
+  }
+  @keyframes drop { to { transform: translateY(115vh) rotate(720deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .cover * { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>♛ Maharaja Chess 3D</h1></header>
+
+  <!-- Status, evaluation bar & live clocks -->
+  <section class="card">
+    <div id="status" aria-live="polite">Loading the engine…</div>
+    <div class="chance-row">
+      <span id="chance">Your winning chance: 50%</span>
+    </div>
+    <progress id="bar" max="100" value="50"></progress>
+    <div class="clocks" id="clocks" hidden>
+      <div class="clock" id="clk-you">You: <span id="t-you">5:00</span></div>
+      <div class="clock" id="clk-bot">Engine: <span id="t-bot">5:00</span></div>
+    </div>
+  </section>
+
+  <!-- 3D Chess Board -->
+  <div id="board" aria-label="3D Chess board"></div>
+
+  <!-- Action Controls -->
+  <nav>
+    <button id="hint" type="button">
+      <i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg></i>
+      Hint <b id="left">10</b>
+    </button>
+    <button id="undo" type="button">
+      <i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 11h-4"/></svg></i>
+      Undo
+    </button>
+    <button id="again" type="button">
+      <i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>
+      New game
+    </button>
+    <button id="gear" type="button">
+      <i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4"/></svg></i>
+      Settings
+    </button>
+  </nav>
+
+  <div id="tip" aria-live="polite"></div>
+
+  <!-- Settings Panel -->
+  <section class="card" id="settings" hidden>
+    <label>🎨 Theme
+      <select id="theme">
+        <option value="india">Indian emperor</option>
+        <option value="medieval">Medieval knights</option>
+        <option value="egypt">Egyptian pharaoh</option>
+        <option value="iron">Iron and bronze</option>
+      </select>
+    </label>
+    <label>🏁 Board surface
+      <select id="surface">
+        <option value="theme">Match theme</option>
+        <option value="marble">Veined Marble</option>
+        <option value="wood">Carved Wood</option>
+        <option value="glass">Polished Glass</option>
+        <option value="stone">Temple Stone</option>
+      </select>
+    </label>
+    <label>♟ Piece style
+      <select id="design">
+        <option value="warrior" selected>Royal Warriors</option>
+        <option value="classic">Classic Staunton</option>
+        <option value="themed">Rounded Theme</option>
+      </select>
+    </label>
+    <label>🖥️ Graphics
+      <select id="graphics">
+        <option value="low">Low (Fastest)</option>
+        <option value="medium">Medium (Balanced)</option>
+        <option value="high" selected>High (Best)</option>
+      </select>
+    </label>
+    <label>📊 Engine Level
+      <select id="level">
+        <option>1</option><option>2</option><option selected>3</option>
+        <option>4</option><option>5</option><option>6</option>
+        <option>7</option><option>8</option><option>9</option><option>10</option>
+      </select>
+    </label>
+    <label>⏱ Chess Clock
+      <select id="time">
+        <option value="0">Off</option>
+        <option value="180">3 min</option>
+        <option value="300" selected>5 min</option>
+        <option value="600">10 min</option>
+      </select>
+    </label>
+    <label>👑 Promote pawns to
+      <select id="promo">
+        <option value="q">Queen</option>
+        <option value="r">Rook</option>
+        <option value="b">Bishop</option>
+        <option value="n">Knight</option>
+      </select>
+    </label>
+    <label class="check-label">
+      <input type="checkbox" id="sfx" checked> 🔊 Sound effects
+    </label>
+    <div class="side-btns">
+      <button id="nw" type="button">♔ Play as White</button>
+      <button id="nb" type="button">♚ Play as Black</button>
+    </div>
+    <p id="note"></p>
+  </section>
+
+  <!-- Captured Pieces & Move List -->
+  <section class="card">
+    <p id="taken"></p>
+    <details>
+      <summary>📜 Move list</summary>
+      <div id="moves">No moves yet.</div>
+    </details>
+  </section>
+</main>
+
+<!-- Splash Screen -->
+<div id="splash" class="cover">
+  <div>
+    <div class="crown">♛</div>
+    <h2>Maharaja Chess 3D</h2>
+    <p>Command your royal army against Stockfish</p>
+    <button id="play" type="button">▶ Play</button>
+  </div>
+</div>
+
+<!-- End-of-Game Overlay -->
+<div id="end" class="cover" hidden>
+  <div id="rain" aria-hidden="true"></div>
+  <div role="alert">
+    <div class="crown" id="icon"></div>
+    <h2 id="head"></h2>
+    <p id="sub"></p>
+    <button id="rematch" type="button">🔄 Play again</button>
+    <button id="view" type="button">👁 View board</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const on = (id, ev, fn) => { const el = $(id); if (el) el[ev] = fn; };
+
+const G = new Chess();
+const P = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
+
+// Core game state
+let me = "w", sel = null, engine = null, ready = false, busy = false, stale = 0, timer = null;
+let left = 10, hintUsedThisTurn = false;
+let looking = false, cp = 0, mate = null, best = null, want = false;
+let lastOver = false;
+
+// --- Sound Effects (Tone.js) ---
+let synth = null;
+function initAudio() {
+  try {
+    if (typeof Tone === "undefined") return;
+    if (Tone.context.state !== "running") Tone.start();
+    if (!synth) {
+      synth = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "triangle" },
+        envelope: { attack: 0.008, decay: 0.12, sustain: 0.05, release: 0.22 }
+      }).toDestination();
+    }
+  } catch (e) {}
+}
+
+function playSound(kind) {
+  if (!$("sfx") || !$("sfx").checked) return;
+  try {
+    initAudio();
+    if (!synth) return;
+    const now = Tone.now();
+    if (kind === "move") {
+      synth.triggerAttackRelease("D4", "16n", now, 0.25);
+    } else if (kind === "capture") {
+      synth.triggerAttackRelease("A3", "16n", now, 0.42);
+      synth.triggerAttackRelease("E3", "8n", now + 0.06, 0.36);
+    } else if (kind === "check") {
+      synth.triggerAttackRelease("G5", "16n", now, 0.3);
+      synth.triggerAttackRelease("F#5", "16n", now + 0.09, 0.3);
+    } else if (kind === "win") {
+      ["C5", "E5", "G5", "C6"].forEach((n, i) => synth.triggerAttackRelease(n, "8n", now + i * 0.1, 0.3));
+    } else if (kind === "lose") {
+      ["E4", "D4", "C4", "A3"].forEach((n, i) => synth.triggerAttackRelease(n, "8n", now + i * 0.13, 0.3));
+    } else if (kind === "draw") {
+      synth.triggerAttackRelease("C4", "8n", now, 0.25);
+      synth.triggerAttackRelease("G4", "8n", now + 0.12, 0.25);
+    }
+  } catch (e) {}
+}
+
+// --- Chess Clocks ---
+let timeLimit = 300, clkW = 300, clkB = 300, clkInt = null, timedOut = null;
+
+function fmtTime(s) {
+  s = Math.max(0, Math.ceil(s));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+function renderClocks() {
+  const onClk = timeLimit > 0;
+  $("clocks").hidden = !onClk;
+  if (!onClk) return;
+  const you = me === "w" ? clkW : clkB;
+  const bot = me === "w" ? clkB : clkW;
+  $("t-you").textContent = fmtTime(you);
+  $("t-bot").textContent = fmtTime(bot);
+  const activeGame = !G.game_over() && !timedOut && $("splash").hidden;
+  const myTurn = activeGame && G.turn() === me;
+  const botTurn = activeGame && G.turn() !== me;
+  $("clk-you").className = "clock" + (myTurn ? " active" : "") + (you <= 30 ? " low" : "");
+  $("clk-bot").className = "clock" + (botTurn ? " active" : "") + (bot <= 30 ? " low" : "");
+}
+
+function stopClock() {
+  if (clkInt) { clearInterval(clkInt); clkInt = null; }
+}
+
+function resetClocks() {
+  stopClock();
+  timedOut = null;
+  timeLimit = +$("time").value;
+  clkW = clkB = timeLimit;
+  renderClocks();
+}
+
+function startClock() {
+  stopClock();
+  if (timeLimit <= 0 || !ready || G.game_over() || timedOut || !$("splash").hidden) return;
+  let last = performance.now();
+  clkInt = setInterval(() => {
+    const now = performance.now(), dt = (now - last) / 1000;
+    last = now;
+    if (G.game_over() || timedOut) { stopClock(); return; }
+    if (G.turn() === "w") clkW = Math.max(0, clkW - dt);
+    else clkB = Math.max(0, clkB - dt);
+    renderClocks();
+    if (clkW <= 0 || clkB <= 0) {
+      timedOut = clkW <= 0 ? "w" : "b";
+      stopClock();
+      cancel();
+      draw();
+    }
+  }, 200);
+}
+
+// --- 3D Scene Setup ---
+const box = $("board");
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+gl.shadowMap.enabled = true;
+gl.shadowMap.type = THREE.PCFSoftShadowMap;
+gl.toneMapping = THREE.ACESFilmicToneMapping;
+gl.toneMappingExposure = 1.08;
+box.appendChild(gl.domElement);
+
+scene.add(new THREE.HemisphereLight(0xfffaf0, 0x2c3b32, 0.78));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+sun.position.set(4.5, 11, 6.5);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
+sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun);
+
+const rim = new THREE.DirectionalLight(0xffe0a8, 0.42);
+rim.position.set(-6, 5.5, -6);
+scene.add(rim);
+
+// Graphics quality presets (Low / Medium / High)
+let sparkCount = 30;
+function applyGraphics() {
+  const q = ($("graphics") && $("graphics").value) || "high";
+  const dpr = window.devicePixelRatio || 1;
+  const presets = {
+    low:    { pr: 1,                  shadows: false, map: 512,  rim: 0.18, tone: THREE.NoToneMapping,          exp: 1.0,  sparks: 8  },
+    medium: { pr: Math.min(dpr, 1.5), shadows: true,  map: 1024, rim: 0.35, tone: THREE.ACESFilmicToneMapping, exp: 1.05, sparks: 18 },
+    high:   { pr: Math.min(dpr, 2),   shadows: true,  map: 2048, rim: 0.46, tone: THREE.ACESFilmicToneMapping, exp: 1.1,  sparks: 34 }
+  };
+  const cfg = presets[q] || presets.high;
+  gl.setPixelRatio(cfg.pr);
+  gl.shadowMap.enabled = cfg.shadows;
+  sun.castShadow = cfg.shadows;
+  if (sun.shadow.mapSize.width !== cfg.map) {
+    sun.shadow.mapSize.set(cfg.map, cfg.map);
+    if (sun.shadow.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+  }
+  rim.intensity = cfg.rim;
+  gl.toneMapping = cfg.tone;
+  gl.toneMappingExposure = cfg.exp;
+  sparkCount = cfg.sparks;
+  scene.traverse(obj => {
+    if (obj.isMesh && obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach(m => { m.needsUpdate = true; });
+      else obj.material.needsUpdate = true;
+    }
+  });
+  gl.shadowMap.needsUpdate = true;
+  render();
+}
+
+const mat = (c, r = 0.45) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+const metal = c => new THREE.MeshStandardMaterial({ color: c, metalness: 0.68, roughness: 0.3 });
+
+function mesh(g, m, x, y, z, parent) {
+  const o = new THREE.Mesh(g, m);
+  o.position.set(x, y, z);
+  o.castShadow = o.receiveShadow = true;
+  (parent || scene).add(o);
+  return o;
+}
+
+// Procedural surface textures (marble, wood, stone)
+const texCache = {};
+function makeSurfaceTexture(kind) {
+  if (texCache[kind]) return texCache[kind];
+  if (kind === "theme" || kind === "glass") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 128, 128);
+  if (kind === "marble") {
+    ctx.strokeStyle = "rgba(0,0,0,0.13)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 9; i++) {
+      ctx.beginPath();
+      let x = (i * 23) % 128, y = 0;
+      ctx.moveTo(x, y);
+      for (let s = 1; s <= 6; s++) {
+        x += Math.sin(s * 1.4 + i) * 14;
+        y = s * 22;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else if (kind === "wood") {
+    for (let y = 0; y < 128; y += 3) {
+      ctx.fillStyle = `rgba(60,30,10,${0.04 + (y % 9 === 0 ? 0.08 : 0.02)})`;
+      ctx.fillRect(0, y, 128, 2);
+    }
+  } else if (kind === "stone") {
+    for (let i = 0; i < 420; i++) {
+      const a = 0.04 + (i % 5) * 0.02;
+      ctx.fillStyle = i % 2 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
+      ctx.fillRect((i * 37) % 128, (i * 53) % 128, 2, 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  texCache[kind] = tex;
+  return tex;
+}
+
+// Board frame & gold corner studs
+const frame = mesh(new THREE.BoxGeometry(8.65, 0.32, 8.65), mat(0x3b2616, 0.65), 0, -0.21, 0);
+const studMat = new THREE.MeshStandardMaterial({ color: 0xe6b84a, metalness: 0.78, roughness: 0.25 });
+for (const sx of [-4.12, 4.12]) {
+  for (const sz of [-4.12, 4.12]) {
+    mesh(new THREE.SphereGeometry(0.12, 14, 10), studMat, sx, -0.04, sz);
+  }
+}
+
+// 64 Board tiles
+const tiles = {}, tileGeo = new THREE.BoxGeometry(1, 0.1, 1);
+for (let r = 0; r < 8; r++) {
+  for (let f = 0; f < 8; f++) {
+    const sq = "abcdefgh"[f] + (8 - r);
+    const t = mesh(tileGeo, mat((r + f) % 2 ? 0x9c4a32 : 0xf0dfc0, 0.65), f - 3.5, 0, r - 3.5);
+    t.userData = { sq, base: t.material.color.getHex() };
+    tiles[sq] = t;
+  }
+}
+
+// --- 3D Piece Geometries & Materials ---
+const pieces = new THREE.Group();
+scene.add(pieces);
+
+const army = {
+  w: { armor: metal(0xe8c36a), cloth: mat(0xe8761e), horse: mat(0xe9e2d2, 0.6), trim: metal(0xe6b84a) },
+  b: { armor: metal(0x56606e), cloth: mat(0x0f6b66), horse: mat(0x231b17, 0.6), trim: metal(0x9a7a3a) }
+};
+const skin = { w: mat(0xf2ead8, 0.14), b: mat(0x2b2a2e, 0.12) };
+const wood = mat(0x6b4423, 0.8), flesh = mat(0xc99574, 0.8), steel = metal(0xf4f6fa);
+
+const box3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+const cyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 14);
+const ball = r => new THREE.SphereGeometry(r, 16, 12);
+const lathe = pts => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 32);
+
+function weapon(t, a) {
+  const w = new THREE.Group();
+  if (t === "p") {
+    mesh(cyl(0.018, 0.018, 0.95), wood, 0, 0.2, 0, w);
+    mesh(new THREE.ConeGeometry(0.05, 0.16, 8), steel, 0, 0.75, 0, w);
+  } else if (t === "b") {
+    mesh(cyl(0.022, 0.022, 0.9), wood, 0, 0.15, 0, w);
+    mesh(ball(0.07), a.trim, 0, 0.65, 0, w);
+  } else {
+    mesh(box3(0.05, 0.5, 0.02), steel, 0, 0.3, 0, w);
+    mesh(box3(0.18, 0.04, 0.05), a.trim, 0, 0.05, 0, w);
+    mesh(cyl(0.02, 0.02, 0.12), wood, 0, -0.02, 0, w);
+  }
+  return w;
+}
+
+function soldier(t, a, g, y, mounted) {
+  const robe = t === "b" || t === "q";
+  if (robe) mesh(cyl(0.11, 0.24, 0.42), a.cloth, 0, y + 0.21, 0, g);
+  else for (const x of [-0.08, 0.08]) mesh(cyl(0.05, 0.045, 0.32), a.armor, mounted ? x * 2.3 : x, y + (mounted ? 0.1 : 0.16), 0, g);
+  mesh(cyl(0.15, 0.11, 0.3), a.armor, 0, y + 0.46, 0, g);
+  for (const x of [-0.17, 0.17]) mesh(ball(0.07), a.armor, x, y + 0.58, 0, g);
+  mesh(ball(0.09), flesh, 0, y + 0.7, 0, g);
+  for (const x of [-0.032, 0.032]) mesh(ball(0.012), wood, x, y + 0.71, 0.083, g);
+  mesh(cyl(0.122, 0.122, 0.05), a.trim, 0, y + 0.33, 0, g);
+  mesh(ball(0.04), a.trim, 0, y + 0.5, 0.135, g);
+  if (!robe && !mounted) for (const x of [-0.08, 0.08]) mesh(box3(0.09, 0.07, 0.15), wood, x, y + 0.02, 0.03, g);
+
+  const th = $("theme").value;
+  if (th === "india") {
+    mesh(ball(0.11), a.cloth, 0, y + 0.77, -0.01, g).scale.set(1, 0.65, 1.05);
+    mesh(new THREE.TorusGeometry(0.085, 0.028, 8, 20), a.cloth, 0, y + 0.74, 0, g).rotation.x = 1.45;
+    mesh(ball(0.025), a.trim, 0, y + 0.77, 0.11, g);
+    if (t === "k" || t === "q") mesh(new THREE.ConeGeometry(0.03, t === "k" ? 0.22 : 0.14, 8), a.trim, 0, y + 0.92, 0.03, g);
+    if (t === "k") mesh(box3(0.09, 0.05, 0.05), wood, 0, y + 0.66, 0.07, g);
+    if (t === "q") mesh(cyl(0.02, 0.1, 0.3), a.cloth, 0, y + 0.62, -0.09, g);
+  } else if (th === "medieval" || th === "iron") {
+    mesh(new THREE.SphereGeometry(0.11, 16, 10, 0, 7, 0, 1.8), a.armor, 0, y + 0.72, 0, g);
+    mesh(box3(0.15, 0.025, 0.04), wood, 0, y + 0.71, 0.095, g);
+    mesh(new THREE.ConeGeometry(0.05, 0.2, 8), a.cloth, 0, y + 0.9, -0.03, g).rotation.x = -0.5;
+  } else {
+    mesh(new THREE.SphereGeometry(0.125, 16, 10, 0, 7, 0, 1.6), a.trim, 0, y + 0.72, -0.01, g);
+    for (const x of [-0.11, 0.11]) mesh(box3(0.05, 0.24, 0.1), a.cloth, x, y + 0.65, 0, g).rotation.z = x * 1.8;
+    mesh(new THREE.ConeGeometry(0.025, 0.1, 8), a.trim, 0, y + 0.82, 0.1, g).rotation.x = 0.5;
+  }
+  if (th !== "egypt" && (t === "k" || t === "q")) {
+    for (let i = 0; i < 5; i++) mesh(new THREE.ConeGeometry(0.02, 0.09, 6), a.trim, Math.sin(i * 1.257) * 0.09, y + 0.87, Math.cos(i * 1.257) * 0.09, g);
+  }
+  if (t === "k" || t === "q") mesh(box3(0.32, 0.55, 0.03), a.cloth, 0, y + 0.36, -0.15, g).rotation.x = 0.18;
+  if (t === "p" || t === "k") mesh(cyl(0.14, 0.14, 0.04), a.cloth, -0.21, y + 0.42, 0.08, g).rotation.x = Math.PI / 2;
+  mesh(box3(0.04, 0.22, 0.04), a.trim, 0, y + 0.47, 0.14, g);
+  if (!robe) {
+    mesh(cyl(0.13, 0.13, 0.035), a.armor, -0.23, y + 0.42, 0.1, g).rotation.x = Math.PI / 2;
+    mesh(ball(0.045), a.trim, -0.23, y + 0.42, 0.13, g);
+  }
+  const arm = new THREE.Group();
+  arm.position.set(0.2, y + 0.56, 0);
+  g.add(arm);
+  mesh(box3(0.07, 0.07, 0.24), a.armor, 0, -0.07, 0.09, arm);
+  const w = weapon(t, a);
+  w.position.set(0.02, -0.06, 0.22);
+  arm.add(w);
+  g.userData.arm = arm;
+}
+
+function piece(p, x, z) {
+  const g = new THREE.Group(), a = army[p.color], t = p.type;
+  g.position.set(x, 0.05, z);
+  pieces.add(g);
+  g.rotation.y = p.color === "w" ? Math.PI : 0;
+  mesh(cyl(0.36, 0.4, 0.07), a.trim, 0, 0.035, 0, g);
+  if (t === "n") {
+    const h = a.horse;
+    mesh(cyl(0.15, 0.15, 0.46), h, 0, 0.45, 0, g).rotation.x = Math.PI / 2;
+    mesh(ball(0.16), h, 0, 0.45, 0.22, g);
+    mesh(ball(0.17), h, 0, 0.45, -0.22, g);
+    for (const lx of [-0.1, 0.1]) for (const lz of [-0.22, 0.22]) mesh(cyl(0.045, 0.03, 0.36), h, lx, 0.22, lz, g);
+    mesh(cyl(0.07, 0.11, 0.36), h, 0, 0.66, 0.34, g).rotation.x = 0.6;
+    mesh(box3(0.12, 0.13, 0.27), h, 0, 0.81, 0.49, g).rotation.x = 0.45;
+    for (const ex of [-0.04, 0.04]) mesh(new THREE.ConeGeometry(0.025, 0.09, 6), h, ex, 0.92, 0.41, g);
+    mesh(box3(0.03, 0.34, 0.08), wood, 0, 0.72, 0.26, g).rotation.x = 0.6;
+    mesh(cyl(0.02, 0.07, 0.35), wood, 0, 0.42, -0.42, g).rotation.x = 0.6;
+    mesh(box3(0.34, 0.12, 0.26), a.cloth, 0, 0.55, 0, g);
+    soldier(t, a, g, 0.5, true);
+  } else if (t === "r") {
+    const e = a === army.w ? mat(0xb9b4ac, 0.8) : mat(0x55514f, 0.8);
+    mesh(ball(0.26), e, 0, 0.48, -0.06, g).scale.set(1, 0.95, 1.25);
+    for (const lx of [-0.14, 0.14]) for (const lz of [-0.24, 0.14]) mesh(cyl(0.075, 0.085, 0.32), e, lx, 0.22, lz, g);
+    mesh(ball(0.18), e, 0, 0.64, 0.27, g);
+    for (const ex of [-0.2, 0.2]) mesh(cyl(0.15, 0.15, 0.03), e, ex, 0.66, 0.22, g).rotation.x = Math.PI / 2;
+    for (const ex of [-0.09, 0.09]) mesh(new THREE.ConeGeometry(0.03, 0.26, 8), mat(0xfff6dc), ex, 0.5, 0.46, g).rotation.x = 2;
+    const trunk = new THREE.Group();
+    trunk.position.set(0, 0.62, 0.4);
+    g.add(trunk);
+    g.userData.arm = trunk;
+    mesh(cyl(0.075, 0.055, 0.24), e, 0, -0.1, 0.04, trunk).rotation.x = -0.35;
+    mesh(cyl(0.055, 0.035, 0.22), e, 0, -0.3, 0.1, trunk).rotation.x = -0.5;
+    mesh(box3(0.54, 0.06, 0.42), a.cloth, 0, 0.73, -0.08, g);
+    mesh(box3(0.3, 0.16, 0.28), a.trim, 0, 0.84, -0.08, g);
+    for (const px of [-0.12, 0.12]) for (const pz of [-0.19, 0.03]) mesh(cyl(0.015, 0.015, 0.22), a.trim, px, 1.01, pz, g);
+    mesh(new THREE.SphereGeometry(0.19, 16, 8, 0, 7, 0, 1.57), a.cloth, 0, 1.11, -0.08, g);
+    for (const lx of [-0.14, 0.14]) for (const lz of [-0.24, 0.14]) mesh(cyl(0.095, 0.095, 0.05), a.trim, lx, 0.09, lz, g);
+    mesh(box3(0.1, 0.14, 0.03), a.trim, 0, 0.74, 0.44, g);
+    mesh(ball(0.07), flesh, 0, 0.86, 0.2, g);
+    mesh(ball(0.075), a.cloth, 0, 0.91, 0.2, g);
+    mesh(cyl(0.05, 0.08, 0.14), a.armor, 0, 0.78, 0.18, g);
+  } else if (t === "b") {
+    const c = mat(a === army.w ? 0xc99a5b : 0x6e4a2c, 0.85);
+    mesh(ball(0.2), c, 0, 0.56, -0.02, g).scale.set(0.85, 0.85, 1.45);
+    mesh(ball(0.13), c, 0, 0.72, -0.1, g);
+    for (const lx of [-0.1, 0.1]) {
+      for (const lz of [-0.2, 0.18]) {
+        mesh(cyl(0.04, 0.028, 0.24), c, lx, 0.43, lz, g);
+        mesh(cyl(0.028, 0.022, 0.24), c, lx, 0.2, lz, g);
+        mesh(ball(0.042), wood, lx, 0.08, lz + 0.01, g);
+      }
+    }
+    mesh(cyl(0.055, 0.085, 0.3), c, 0, 0.64, 0.32, g).rotation.x = 1.1;
+    mesh(cyl(0.042, 0.055, 0.3), c, 0, 0.82, 0.45, g).rotation.x = 0.2;
+    mesh(ball(0.075), c, 0, 0.98, 0.5, g).scale.set(0.85, 0.85, 1.5);
+    for (const ex of [-0.045, 0.045]) {
+      mesh(new THREE.ConeGeometry(0.018, 0.07, 6), c, ex, 1.06, 0.45, g);
+      mesh(ball(0.012), wood, ex * 1.3, 1, 0.56, g);
+    }
+    mesh(box3(0.38, 0.1, 0.24), a.cloth, 0, 0.68, 0.06, g);
+    mesh(box3(0.4, 0.025, 0.26), a.trim, 0, 0.62, 0.06, g);
+    soldier("n", a, g, 0.62, true);
+  } else {
+    soldier(t, a, g, 0.07, false);
+  }
+  if (t === "p") g.scale.setScalar(0.82);
+  if (t === "k") g.scale.setScalar(1.12);
+  return g;
+}
+
+const turned = {};
+for (const [t, h] of Object.entries({ p: 0.52, r: 0.68, n: 0.3, b: 0.74, q: 0.92, k: 1.02 })) {
+  turned[t] = lathe([
+    [0, 0], [0.36, 0], [0.385, 0.045], [0.35, 0.09], [0.36, 0.12], [0.32, 0.18],
+    [0.23, 0.22], [0.245, 0.25], [0.2, 0.29], [0.14, 0.29 + (h - 0.29) * 0.25],
+    [0.105, 0.29 + (h - 0.29) * 0.65], [0.11, h], [0, h]
+  ]);
+}
+const horse = new THREE.Shape();
+[[-0.18, 0.2], [0.18, 0.2], [0.13, 0.5], [0.23, 0.68], [0.1, 0.93], [0.05, 1.05],
+ [-0.04, 0.94], [-0.31, 0.69], [-0.25, 0.56], [-0.04, 0.64], [-0.17, 0.42]]
+  .forEach((q, i) => i ? horse.lineTo(q[0], q[1]) : horse.moveTo(q[0], q[1]));
+const horseGeo = new THREE.ExtrudeGeometry(horse, { depth: 0.16, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 3 });
+horseGeo.translate(0, 0, -0.08);
+
+const rounded = {
+  india: { p: [0.15, 0.3, 0.1, 0.45, 0.2, 0.6, 0.08, 0.74], tall: 1 },
+  medieval: { p: [0.11, 0.4, 0.2, 0.45, 0.1, 0.52, 0.17, 0.66], tall: 1 },
+  egypt: { p: [0.22, 0.28, 0.15, 0.5, 0.11, 0.62, 0.16, 0.68], tall: 1.08 },
+  iron: { p: [0.2, 0.3, 0.09, 0.5, 0.21, 0.6, 0.1, 0.72], tall: 0.95 }
+};
+
+function themed(p, g, m) {
+  const a = rounded[$("theme").value] || rounded.india;
+  const h = { p: 1, r: 1.2, n: 0.5, b: 1.45, q: 1.65, k: 1.8 }[p.type] * a.tall;
+  const pts = [[0.3, 0.1]];
+  for (let i = 0; i < 8; i += 2) pts.push([a.p[i], a.p[i + 1] * h * 0.72]);
+  const curve = new THREE.SplineCurve(pts.map(q => new THREE.Vector2(q[0], q[1]))).getPoints(40).map(v => [Math.max(0, v.x), v.y]);
+  const top = curve[curve.length - 1][1];
+  mesh(lathe([[0, 0], [0.36, 0], [0.36, 0.08], ...curve, [0, top]]), m, 0, 0, 0, g);
+  if (p.type === "n") mesh(horseGeo, m, 0, top - 0.3, 0, g).rotation.y = p.color === "w" ? Math.PI / 2 : -Math.PI / 2;
+  else mesh(ball(p.type === "k" ? 0.11 : 0.085), m, 0, top + 0.04, 0, g);
+  if (p.type === "r") mesh(new THREE.TorusGeometry(0.17, 0.05, 10, 24), m, 0, top, 0, g).rotation.x = Math.PI / 2;
+  if (p.type === "q" || p.type === "k") mesh(new THREE.TorusGeometry(0.17, 0.035, 10, 24), army[p.color].trim, 0, top - 0.08, 0, g).rotation.x = Math.PI / 2;
+  if (p.type === "k") {
+    mesh(box3(0.05, 0.22, 0.05), m, 0, top + 0.22, 0, g);
+    mesh(box3(0.16, 0.05, 0.05), m, 0, top + 0.24, 0, g);
+  }
+  return g;
+}
+
+function simple(p, x, z) {
+  if ($("design").value === "warrior") return piece(p, x, z);
+  const g = new THREE.Group(), m = skin[p.color], t = p.type;
+  g.position.set(x, 0.05, z);
+  pieces.add(g);
+  if ($("design").value === "themed") return themed(p, g, m);
+  const add = (geom, y, px = 0, pz = 0, mm = m) => mesh(geom, mm, px, y, pz, g);
+  const ring = (r, y, tube = 0.035) => { add(new THREE.TorusGeometry(r, tube, 12, 32), y).rotation.x = Math.PI / 2; };
+  add(turned[t], 0);
+  if (t === "p") { ring(0.14, 0.54); add(ball(0.16), 0.7); g.scale.setScalar(0.85); }
+  if (t === "r") {
+    ring(0.14, 0.69); add(cyl(0.24, 0.17, 0.12), 0.76); add(cyl(0.25, 0.25, 0.08), 0.86);
+    for (let i = 0; i < 6; i++) add(box3(0.11, 0.09, 0.07), 0.94, Math.sin(i * 1.047) * 0.2, Math.cos(i * 1.047) * 0.2).rotation.y = i * 1.047;
+  }
+  if (t === "n") {
+    ring(0.22, 0.3, 0.05);
+    const q = p.color === "w" ? Math.PI / 2 : -Math.PI / 2;
+    const head = add(horseGeo, 0.12);
+    head.rotation.y = q;
+    head.scale.set(1.15, 1.05, 1.3);
+    for (const side of [-0.16, 0.16]) add(ball(0.03), 0.95, side * Math.sin(q), side * Math.cos(q), army[p.color].trim);
+  }
+  if (t === "b") {
+    ring(0.15, 0.75); ring(0.12, 0.82, 0.025); add(ball(0.15), 1).scale.set(1, 1.45, 1);
+    add(box3(0.035, 0.22, 0.34), 1.08, 0, 0, army[p.color].trim).rotation.z = 0.6;
+    add(ball(0.055), 1.26);
+  }
+  if (t === "q") {
+    ring(0.16, 0.93); ring(0.13, 1); add(cyl(0.2, 0.11, 0.18), 1.11);
+    for (let i = 0; i < 8; i++) add(ball(0.038), 1.21, Math.sin(i * 0.785) * 0.18, Math.cos(i * 0.785) * 0.18);
+    add(ball(0.11), 1.21); add(ball(0.055), 1.34);
+  }
+  if (t === "k") {
+    ring(0.17, 1.03); ring(0.14, 1.1); add(cyl(0.22, 0.12, 0.24), 1.25);
+    add(cyl(0.05, 0.22, 0.08), 1.41); add(ball(0.06), 1.49);
+  }
+  return g;
+}
+
+// --- Camera, Rendering & Pointer Controls ---
+let turnY = 0, tilt = 0.75, zoom = 0, anim = 0, shown = 0, gen = 0;
+const focus = new THREE.Vector3();
+
+function render() {
+  const w = box.clientWidth || 320, h = box.clientHeight || 320;
+  gl.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+  const d = 12.5 * Math.max(1, h / w) * (1 - 0.45 * zoom);
+  const a = turnY + (me === "w" ? 0 : Math.PI);
+  cam.position.set(
+    focus.x * zoom + Math.sin(a) * Math.cos(tilt) * d,
+    Math.sin(tilt) * d,
+    focus.z * zoom + Math.cos(a) * Math.cos(tilt) * d
+  );
+  cam.lookAt(focus.x * zoom, 0, focus.z * zoom);
+  gl.render(scene, cam);
+}
+window.addEventListener("resize", render);
+
+let down = null;
+box.onpointerdown = e => {
+  initAudio();
+  down = { x: e.clientX, y: e.clientY, a: turnY, t: tilt, moved: false };
+  try { box.setPointerCapture(e.pointerId); } catch (_) {}
+};
+box.onpointermove = e => {
+  if (!down) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (Math.hypot(dx, dy) > 6) down.moved = true;
+  if (down.moved) {
+    turnY = down.a - dx * 0.01;
+    tilt = Math.max(0.4, Math.min(1.5, down.t + dy * 0.006));
+    render();
+  }
+};
+box.onpointercancel = () => { down = null; };
+box.onpointerup = e => {
+  const tap = down && !down.moved;
+  down = null;
+  if (!tap) return;
+  const r = gl.domElement.getBoundingClientRect();
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(
+    new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
+    cam
+  );
+  let hit = ray.intersectObjects([...Object.values(tiles), ...pieces.children], true)[0];
+  if (!hit) return;
+  let o = hit.object;
+  if (o.userData && o.userData.sq) return clickSquare(o.userData.sq);
+  while (o.parent && o.parent !== pieces) o = o.parent;
+  if (o.parent === pieces) {
+    const file = Math.round(o.position.x + 3.5);
+    const rank = 8 - Math.round(o.position.z + 3.5);
+    if (file >= 0 && file < 8 && rank >= 1 && rank <= 8) {
+      clickSquare("abcdefgh"[file] + rank);
+    }
+  }
+};
+
+// --- Animations & Board Redraw ---
+const ease = t => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
+
+function rebuild() {
+  pieces.clear();
+  for (const sq in tiles) {
+    const p = G.get(sq);
+    if (p) simple(p, tiles[sq].position.x, tiles[sq].position.z).userData.sq = sq;
+  }
+}
+
+function play(m) {
+  const at = sq => pieces.children.find(g => g.userData.sq === sq);
+  const pos = sq => tiles[sq].position.clone().setY(0.05);
+  const cap = m.captured;
+  const vs = m.flags.includes("e") ? m.to[0] + m.from[1] : m.to;
+  let A = at(m.from), V = cap && at(vs), from = pos(m.from), to = pos(m.to);
+  if (A && V) {
+    const other = m.color === "w" ? "b" : "w";
+    pieces.remove(A);
+    pieces.remove(V);
+    A = piece({ type: m.piece, color: m.color }, tiles[m.from].position.x, tiles[m.from].position.z);
+    V = piece({ type: cap, color: other }, tiles[vs].position.x, tiles[vs].position.z);
+  }
+  let rook, rf, rt;
+  if (m.flags.includes("k") || m.flags.includes("q")) {
+    const k = m.flags.includes("k"), r = m.from[1];
+    rook = at((k ? "h" : "a") + r);
+    rf = pos((k ? "h" : "a") + r);
+    rt = pos((k ? "f" : "d") + r);
+  }
+  if (!A || (cap && !V)) { rebuild(); return; }
+
+  const dir = to.clone().sub(from).normalize();
+  const near = to.clone().addScaledVector(dir, -0.62);
+  A.rotation.y = Math.atan2(dir.x, dir.z);
+  if (V) { V.rotation.y = A.rotation.y + Math.PI; focus.copy(to); }
+
+  const sparks = [];
+  if (V) {
+    for (let i = 0; i < sparkCount; i++) {
+      const o = mesh(box3(0.04, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: i % 3 ? 0xffc23c : 0xff5a2a }), to.x, 0.6, to.z);
+      o.visible = false;
+      o.userData.v = [Math.random() * 2 - 1, Math.random() * 1.6, Math.random() * 2 - 1];
+      sparks.push(o);
+    }
+  }
+  const g = gen, k = m.piece, dur = V ? 1600 : { p: 650, n: 850, b: 950, r: 1100, q: 900, k: 1100 }[k];
+  const start = performance.now();
+  anim = 1;
+  const face = A.rotation.y, As = A.scale.y, Vs = V && V.scale.y, arm = A.userData.arm;
+  const side = new THREE.Vector3(-dir.z, 0, dir.x), army2 = [];
+  if (V) {
+    for (const s of [-1, 1]) {
+      for (const foe of [0, 1]) {
+        const o = piece({ type: "p", color: foe ? (m.color === "w" ? "b" : "w") : m.color }, 0, 0);
+        o.scale.setScalar(0.45);
+        o.visible = false;
+        army2.push({ o, s, foe });
+      }
+    }
+  }
+  const burst = [];
+  if (V) {
+    for (const q of [from, to]) {
+      const o = mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffd66b, transparent: true }), q.x, 0.2, q.z);
+      o.rotation.x = Math.PI / 2;
+      burst.push(o);
+    }
+  }
+
+  (function step(now) {
+    if (g !== gen) { [...sparks, ...burst].forEach(o => scene.remove(o)); return; }
+    const t = Math.min(1, Math.max(0, (now - start) / dur));
+    const u = ease(V ? t / 0.3 : t), S = Math.sin, PI = Math.PI, wave = S(PI * u);
+    A.position.lerpVectors(from, V ? near : to, u);
+    if (k === "p") A.position.y += Math.abs(S(u * PI * 4)) * 0.1;
+    if (k === "n") { A.position.y += wave * 1.1; A.rotation.x = -S(u * PI * 2) * 0.35; }
+    if (k === "r") { A.position.y += Math.abs(S(u * PI * 3)) * 0.07; A.rotation.z = S(u * PI * 6) * 0.09; if (arm) arm.rotation.x = S(u * PI * 4) * 0.3; }
+    if (k === "b") { A.position.y += Math.abs(S(u * PI * 4)) * 0.14; A.rotation.x = S(u * PI * 8) * 0.09; }
+    if (k === "q") { A.position.y += wave * 0.35; A.rotation.y = face + u * PI * 2; }
+    if (k === "k") { A.position.y += Math.abs(S(u * PI * 2)) * 0.06; A.rotation.x = wave * 0.12; }
+    if (rook) rook.position.lerpVectors(rf, rt, ease(t));
+
+    if (V) {
+      zoom = ease(t / 0.25) * (1 - ease((t - 0.88) / 0.12));
+      const f = Math.min(1, Math.max(0, (t - 0.3) / 0.45)), die = ease((t - 0.7) / 0.18), active = f > 0 && f < 1;
+      let hit = active ? Math.abs(S(f * PI * 3)) : 0;
+      if (k === "p") { if (arm) arm.rotation.x = active ? 1.45 : 0; A.position.addScaledVector(dir, hit * 0.25); }
+      if (k === "n") { A.position.y += active ? Math.abs(S(f * PI * 2)) * 0.9 : 0; if (arm) arm.rotation.x = active ? -1.8 + hit * 2.8 : 0; }
+      if (k === "r") { if (arm) arm.rotation.x = -hit * 2; A.position.addScaledVector(dir, active ? S(f * PI * 2) * 0.25 : 0); }
+      if (k === "b" && active) {
+        const o = f * PI * 4;
+        A.position.x += S(o) * 0.55; A.position.z += (1 - Math.cos(o)) * 0.3;
+        A.rotation.y = face + S(o);
+        if (arm) arm.rotation.x = -1.6 + hit * 2.6;
+      }
+      if (k === "q") { if (active) { A.rotation.y = face + f * PI * 8; A.position.y += S(f * PI) * 0.4; } if (arm) arm.rotation.x = active ? 1.5 : 0; }
+      if (k === "k") { if (arm) arm.rotation.x = active ? (f < 0.7 ? -2.7 * ease(f / 0.5) : -2.7 + 4.2 * ease((f - 0.7) / 0.15)) : 0; hit = f > 0.8 && active ? 1 : 0; }
+
+      V.position.copy(to).addScaledVector(dir, hit * 0.12);
+      const size = (0.25 + 0.75 * ease(t / 0.16)) * (1 - 0.6 * ease((t - 0.93) / 0.07));
+      A.scale.setScalar(As * size);
+      V.scale.setScalar(Vs * size);
+      army2.forEach(({ o, s, foe }, i) => {
+        const run = ease((t - 0.15) / 0.2), fall = ease((t - 0.62 - i * 0.03) / 0.15);
+        const lunge = active ? Math.max(0, S(f * PI * 6 + i * 1.7)) : 0;
+        o.visible = t > 0.15 && t < 0.93;
+        o.position.copy(to).addScaledVector(side, s * (0.75 + (1 - run) * 0.8)).addScaledVector(dir, (foe ? 1 : -1) * (0.28 + (1 - run) * 0.7 - lunge * 0.12));
+        o.position.y = 0.05;
+        o.rotation.set(foe ? -fall * 1.55 : 0, Math.atan2(dir.x, dir.z) + (foe ? Math.PI : 0), 0);
+        if (o.userData.arm) o.userData.arm.rotation.x = lunge * 1.6;
+      });
+      if (k === "p") V.rotation.x = -die * 1.55;
+      if (k === "n") { V.rotation.z = die * 1.55; V.scale.y = Vs * (1 - die * 0.5); }
+      if (k === "r") { V.position.addScaledVector(dir, die * 3); V.position.y += S(die * PI) * 2.2; V.rotation.x = -die * 9; }
+      if (k === "b") { V.rotation.y += 0.25 * die; V.rotation.z = die * 1.55; }
+      if (k === "q") { V.position.y += die * 3; V.rotation.y += 0.3 * die; V.scale.setScalar(Math.max(0.01, Vs * (1 - die))); }
+      if (k === "k") { V.rotation.x = die * 0.8; V.position.y -= die * 0.9; }
+      sparks.forEach(o => {
+        const c = (f * 3) % 1, d = (c - 0.3) * 1.2, v = o.userData.v;
+        o.visible = active && hit > 0 && c > 0.3;
+        o.position.set(to.x - dir.x * 0.25 + v[0] * d, 0.65 + v[1] * d - d * d, to.z - dir.z * 0.25 + v[2] * d);
+      });
+      if (t > 0.88) A.position.lerpVectors(near, to, ease((t - 0.88) / 0.12));
+    }
+    burst.forEach(o => {
+      const b = Math.min(1, t / 0.2);
+      o.position.y = 0.1 + b * 1.3;
+      o.scale.setScalar(1 + b * 0.6);
+      o.material.opacity = 1 - b;
+    });
+    render();
+    if (t < 1) requestAnimationFrame(step);
+    else {
+      [...sparks, ...burst].forEach(o => scene.remove(o));
+      anim = 0; zoom = 0;
+      rebuild();
+      render();
+    }
+  })(start);
+}
+
+function draw() {
+  const h = G.history({ verbose: true }), last = h[h.length - 1];
+  const targets = sel ? G.moves({ square: sel, verbose: true }).map(m => m.to) : [];
+  for (const sq in tiles) {
+    const t = tiles[sq];
+    t.material.color.setHex(
+      sq === sel ? 0xe8c547 :
+      targets.includes(sq) ? 0x6db3d9 :
+      last && (last.from === sq || last.to === sq) ? 0xc9bd6a :
+      t.userData.base
+    );
+  }
+  if (h.length === shown + 1) {
+    play(last);
+    playSound(G.in_check() ? "check" : last.captured ? "capture" : "move");
+  } else if (!anim) {
+    rebuild();
+  }
+  shown = h.length;
+  tally();
+  result();
+  renderClocks();
+  if (ready && !G.game_over() && !timedOut) startClock();
+
+  let checkSq = null;
+  for (const q in tiles) {
+    tiles[q].material.emissive.setHex(0);
+    const c = G.get(q);
+    if (G.in_check() && c && c.type === "k" && c.color === G.turn()) checkSq = q;
+  }
+  if (checkSq) {
+    tiles[checkSq].material.color.setHex(0xff1a1a);
+    tiles[checkSq].material.emissive.setHex(0xdd0000);
+  }
+  render();
+
+  const hist = G.history();
+  $("moves").textContent = hist.length
+    ? hist.map((m, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + m).join(" ")
+    : "No moves yet.";
+  $("status").textContent =
+    timedOut ? (timedOut === me ? "Time's up. The engine wins." : "Time's up. You win!") :
+    G.in_checkmate() ? (G.turn() === me ? "Checkmate. The engine wins." : "Checkmate. You win!") :
+    G.in_draw() || G.in_stalemate() || G.in_threefold_repetition() ? "The game is a draw." :
+    !ready ? "Loading the engine…" :
+    G.turn() === me ? (G.in_check() ? "You are in check." : "Your move.") : "The engine is thinking…";
+}
+
+function clickSquare(sq) {
+  if (!ready || busy || anim || timedOut || G.turn() !== me || G.game_over()) return;
+  if (sel) {
+    const m = G.moves({ square: sel, verbose: true }).find(m => m.to === sq);
+    if (m) {
+      const promo = m.flags.includes("p") ? $("promo").value : "q";
+      G.move({ from: sel, to: sq, promotion: promo });
+      sel = null;
+      hintUsedThisTurn = false;
+      draw();
+      think();
+      return;
+    }
+  }
+  const p = G.get(sq);
+  sel = p && p.color === me ? sq : null;
+  draw();
+}
+
+// --- Hints, Evaluation & Captured Tally ---
+function count() {
+  $("left").textContent = left;
+  $("hint").disabled = left <= 0;
+}
+
+function stopLook() {
+  if (looking) {
+    looking = false;
+    stale++;
+    if (engine) engine.postMessage("stop");
+  }
+}
+
+function chance(v) {
+  $("bar").value = v === null ? 50 : v;
+  $("chance").textContent = "Your winning chance: " + (v === null ? "–" : "about " + v + "%");
+}
+
+function tally() {
+  const val = { p: 1, n: 3, b: 3, r: 5, q: 9 }, got = { you: [], them: [] };
+  G.history({ verbose: true }).forEach(m => {
+    if (m.captured) got[m.color === me ? "you" : "them"].push(m.captured);
+  });
+  const line = (n, a) => n + ": " + (a.map(t => P[t] + "\uFE0E").join(" ") || "none") + " (" + a.reduce((x, t) => x + val[t], 0) + " pts)";
+  $("taken").textContent = line("You captured", got.you) + "\n" + line("Engine captured", got.them);
+  if (timedOut) chance(timedOut === me ? 0 : 100);
+  else if (G.in_checkmate()) chance(G.turn() === me ? 0 : 100);
+  else if (G.game_over()) chance(50);
+}
+
+function showHint() {
+  want = false;
+  if (!best) return;
+  if (!hintUsedThisTurn && left > 0) {
+    left--;
+    hintUsedThisTurn = true;
+    count();
+  }
+  sel = best.slice(0, 2);
+  draw();
+  $("tip").textContent = "Hint: Try moving " + sel.toUpperCase() + " → " + best.slice(2, 4).toUpperCase();
+}
+
+// --- Engine & Fallback AI ---
+function think() {
+  stopLook();
+  best = null;
+  want = false;
+  $("tip").textContent = "";
+  if (timedOut || G.game_over()) return;
+  if (engine && ready && G.turn() === me) {
+    looking = true;
+    mate = null;
+    engine.postMessage("setoption name Skill Level value 20");
+    engine.postMessage("position fen " + G.fen());
+    engine.postMessage("go movetime 1200");
+    return;
+  }
+  if (!ready || G.turn() === me) return;
+  busy = true;
+  draw();
+  const lv = +$("level").value;
+  const slip = [0.55, 0.4, 0.28, 0.18, 0.1, 0.05, 0, 0, 0, 0][lv - 1];
+  if (Math.random() < slip) {
+    const ms = G.moves();
+    timer = setTimeout(() => reply(ms[Math.floor(Math.random() * ms.length)]), 550);
+    return;
+  }
+  if (engine) {
+    engine.postMessage("setoption name Clear Hash");
+    engine.postMessage("position fen " + G.fen());
+    engine.postMessage("setoption name Skill Level value " + Math.round((lv - 1) * 20 / 9));
+    engine.postMessage(
+      "go movetime " + [100, 150, 200, 300, 450, 700, 1000, 1800, 3000, 6000][lv - 1] +
+      (lv < 7 ? " depth " + [1, 1, 2, 3, 5, 7][lv - 1] : "")
+    );
+  } else {
+    timer = setTimeout(backup, 700);
+  }
+}
+
+function reply(move) {
+  if (timedOut) { busy = false; return; }
+  if (anim) {
+    const g = gen;
+    setTimeout(() => { if (g === gen) reply(move); }, 100);
+    return;
+  }
+  busy = false;
+  hintUsedThisTurn = false;
+  if (move) G.move(move);
+  draw();
+  think();
+}
+
+const V = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+function score() {
+  let s = 0;
+  G.board().forEach((row, r) => row.forEach((p, f) => {
+    if (p) {
+      const c = 7 - Math.abs(3.5 - r) - Math.abs(3.5 - f);
+      s += (V[p.type] + (p.type === "k" ? 0 : c * 5)) * (p.color === G.turn() ? 1 : -1);
+    }
+  }));
+  return s;
+}
+function search(d, a, b) {
+  const ms = G.moves();
+  if (!ms.length) return G.in_check() ? -99999 - d : 0;
+  if (!d) return score();
+  ms.sort((x, y) => y.includes("x") - x.includes("x"));
+  for (const m of ms) {
+    G.move(m);
+    const v = -search(d - 1, -b, -a);
+    G.undo();
+    if (v >= b) return b;
+    if (v > a) a = v;
+  }
+  return a;
+}
+function backup() {
+  let bestMove = null, a = -1e9;
+  for (const m of G.moves()) {
+    G.move(m);
+    const v = -search(2, -1e9, -a);
+    G.undo();
+    if (v > a) { a = v; bestMove = m; }
+  }
+  reply(bestMove);
+}
+
+function startEngine() {
+  const fail = () => {
+    if (ready) return;
+    if (engine) { try { engine.terminate(); } catch (_) {} }
+    engine = null;
+    ready = true;
+    $("note").textContent = "Stockfish could not load, so you are playing the built-in backup engine.";
+    draw();
+    think();
+  };
+  try {
+    const src = 'importScripts("https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js");';
+    engine = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+    engine.onerror = fail;
+    engine.onmessage = e => {
+      const t = String(e.data);
+      if (t === "uciok") {
+        ready = true;
+        $("note").textContent = "Opponent: Stockfish 10. Level 10 is full strength.";
+        draw();
+        think();
+      } else if (t.startsWith("info") && looking && !stale) {
+        const x = t.match(/score (cp|mate) (-?\d+)/);
+        if (x) {
+          if (x[1] === "cp") { cp = +x[2]; mate = null; }
+          else mate = +x[2];
+          chance(mate === null ? Math.round(100 / (1 + Math.pow(10, -cp / 400))) : mate > 0 ? 99 : 1);
+        }
+      } else if (t.startsWith("bestmove")) {
+        if (stale) { stale--; return; }
+        const u = t.split(" ")[1];
+        if (!u || u === "(none)") return;
+        if (looking) {
+          looking = false;
+          best = u;
+          if (want) showHint();
+          return;
+        }
+        reply({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+      }
+    };
+    engine.postMessage("uci");
+    setTimeout(fail, 12000);
+  } catch (e) {
+    fail();
+  }
+}
+
+function cancel() {
+  stopLook();
+  gen++; anim = 0; zoom = 0; shown = -9;
+  if (busy) {
+    clearTimeout(timer);
+    if (engine) { stale++; engine.postMessage("stop"); }
+    busy = false;
+  }
+  sel = null;
+}
+
+function newGame(color) {
+  cancel();
+  resetClocks();
+  left = 10;
+  hintUsedThisTurn = false;
+  count();
+  me = color;
+  G.reset();
+  chance(50);
+  $("end").hidden = true;
+  if (engine) engine.postMessage("ucinewgame");
+  draw();
+  think();
+}
+
+// --- End-of-Game Overlay ---
+function result() {
+  const over = G.game_over() || !!timedOut;
+  if (!over) { lastOver = false; $("end").hidden = true; return; }
+  if (lastOver) return;
+  lastOver = true;
+  stopClock();
+  const end = $("end"), rain = $("rain");
+  rain.innerHTML = "";
+  const isMate = G.in_checkmate();
+  const won = timedOut ? timedOut !== me : (isMate && G.turn() !== me);
+  const lost = timedOut ? timedOut === me : (isMate && G.turn() === me);
+  end.className = "cover" + (lost ? " lose" : "");
+  $("icon").textContent = won ? "♛" : lost ? "♚" : "🤝";
+  $("head").textContent = won ? "Victory!" : lost ? "Defeat" : "Draw";
+  $("sub").textContent = timedOut
+    ? (won ? "The engine ran out of time." : "You ran out of time.")
+    : won ? "Your royal army prevailed."
+    : lost ? "The engine checkmated your king."
+    : "The battle ends in a draw.";
+  playSound(won ? "win" : lost ? "lose" : "draw");
+  if (won) {
+    const syms = ["✦", "★", "◆", "♛", "✨"];
+    for (let i = 0; i < 28; i++) {
+      const s = document.createElement("span");
+      s.textContent = syms[i % syms.length];
+      s.style.left = Math.random() * 100 + "%";
+      s.style.fontSize = (14 + Math.random() * 18) + "px";
+      s.style.color = i % 2 ? "#f2c45a" : "#fff3d6";
+      s.style.animationDuration = (2.4 + Math.random() * 2.6) + "s";
+      s.style.animationDelay = (Math.random() * 1.8) + "s";
+      rain.appendChild(s);
+    }
+  }
+  end.hidden = false;
+}
+
+// --- Theme & Surface Palettes ---
+const themePalettes = {
+  india: { light: 0xf0dfc0, dark: 0x9c4a32, wCloth: 0xe8761e, bCloth: 0x0f6b66, wArmor: 0xe8c36a, bArmor: 0x56606e, frame: 0x3b2616 },
+  medieval: { light: 0xe6e2cf, dark: 0x4f7a63, wCloth: 0xb8332a, bCloth: 0x2b4570, wArmor: 0xd8dce0, bArmor: 0x444b54, frame: 0x2e241b },
+  egypt: { light: 0xf2e2b6, dark: 0xb57c3a, wCloth: 0x1b6ca8, bCloth: 0x7a2e22, wArmor: 0xe6c15a, bArmor: 0x3f3a34, frame: 0x523618 },
+  iron: { light: 0xd4d6d8, dark: 0x4b4f54, wCloth: 0x9e5a2b, bCloth: 0x263238, wArmor: 0xc7ccd1, bArmor: 0x3a3e42, frame: 0x1e2226 }
+};
+
+const surfaceProps = {
+  theme: { roughness: 0.62, metalness: 0.05 },
+  marble: { roughness: 0.18, metalness: 0.08 },
+  wood: { roughness: 0.72, metalness: 0.02 },
+  glass: { roughness: 0.06, metalness: 0.25 },
+  stone: { roughness: 0.88, metalness: 0.02 }
+};
+
+function applyTheme() {
+  const th = $("theme").value;
+  const sf = $("surface").value;
+  const pal = themePalettes[th] || themePalettes.india;
+  const surf = surfaceProps[sf] || surfaceProps.theme;
+  const tex = makeSurfaceTexture(sf);
+
+  army.w.cloth.color.setHex(pal.wCloth);
+  army.b.cloth.color.setHex(pal.bCloth);
+  army.w.armor.color.setHex(pal.wArmor);
+  army.b.armor.color.setHex(pal.bArmor);
+  frame.material.color.setHex(pal.frame);
+
+  for (const sq in tiles) {
+    const f = "abcdefgh".indexOf(sq[0]), r = 8 - Number(sq[1]);
+    const hex = (r + f) % 2 ? pal.dark : pal.light;
+    const t = tiles[sq];
+    t.userData.base = hex;
+    t.material.color.setHex(hex);
+    t.material.roughness = surf.roughness;
+    t.material.metalness = surf.metalness;
+    t.material.map = tex;
+    t.material.needsUpdate = true;
+  }
+  shown = -9;
+  draw();
+}
+
+// --- UI Event Wiring ---
+on("play", "onclick", () => {
+  initAudio();
+  $("splash").style.opacity = "0";
+  setTimeout(() => {
+    $("splash").hidden = true;
+    startClock();
+    render();
+  }, 450);
+});
+on("gear", "onclick", () => { $("settings").hidden = !$("settings").hidden; });
+on("again", "onclick", () => newGame(me));
+on("rematch", "onclick", () => newGame(me));
+on("view", "onclick", () => { $("end").hidden = true; });
+on("nw", "onclick", () => newGame("w"));
+on("nb", "onclick", () => newGame("b"));
+on("undo", "onclick", () => {
+  if (timedOut) return;
+  cancel();
+  if (G.turn() === me) {
+    if (G.history().length > 1) { G.undo(); G.undo(); }
+  } else {
+    G.undo();
+  }
+  hintUsedThisTurn = false;
+  draw();
+  think();
+});
+on("hint", "onclick", () => {
+  if (!engine) { $("tip").textContent = "Hints require Stockfish."; return; }
+  if (left <= 0 && !hintUsedThisTurn) { $("tip").textContent = "No hints left for this game."; return; }
+  if (G.turn() !== me || G.game_over() || timedOut || anim) return;
+  if (best) showHint();
+  else { want = true; $("tip").textContent = "Finding the best move…"; }
+});
+on("theme", "onchange", applyTheme);
+on("surface", "onchange", applyTheme);
+on("design", "onchange", () => { shown = -9; draw(); });
+on("graphics", "onchange", applyGraphics);
+on("time", "onchange", () => { resetClocks(); if (ready && !G.game_over()) startClock(); });
+
+// --- Boot on Window Load ---
+window.onload = function () {
+  count();
+  resetClocks();
+  applyGraphics();
+  applyTheme();
+  startEngine();
+  render();
+};
+</script>
+</body>
+</html>
