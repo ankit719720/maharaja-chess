@@ -1,0 +1,16 @@
+{
+  "name": "chess-titans-3d",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "setup": "node setup.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8",
+    "@capacitor/android": "^8",
+    "@capacitor/ios": "^8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8"
+  }
+}
